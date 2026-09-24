@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { navPermitido } from "@/lib/nav";
+import { NAV } from "@/lib/nav";
 import { CARGO_LABEL, type Organization, type Profile } from "@/lib/types";
 import { signOut } from "@/app/auth/actions";
 
@@ -16,9 +16,7 @@ export function AppShell({
   org: Organization;
   children: React.ReactNode;
 }) {
-  const pathname = usePathname();
   const [aberto, setAberto] = useState(false);
-  const itens = navPermitido(profile.cargo);
 
   const iniciais = (profile.nome || "?")
     .split(" ")
@@ -27,69 +25,33 @@ export function AppShell({
     .join("")
     .toUpperCase();
 
-  const NavLinks = () => (
-    <nav className="flex flex-col gap-1">
-      {itens.map((item) => {
-        const ativo = pathname.startsWith(item.href);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={() => setAberto(false)}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-              ativo
-                ? "bg-primary-soft text-primary"
-                : "text-foreground hover:bg-surface-2"
-            }`}
-          >
-            <span className="text-base">{item.icon}</span>
-            {item.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
-
-  const Marca = () => (
-    <div className="flex items-center gap-2 px-1">
-      <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-fg font-semibold">
-        E
-      </span>
-      <div className="leading-tight">
-        <div className="text-sm font-semibold">{org.nome}</div>
-        <div className="text-xs text-muted">Estética OS</div>
+  const sidebar = (
+    <>
+      <Marca nome={org.nome} />
+      <div className="mt-6 flex-1">
+        <NavLinks onNavigate={() => setAberto(false)} />
       </div>
-    </div>
+      <UserBox nome={profile.nome} cargo={CARGO_LABEL[profile.cargo] ?? profile.cargo} iniciais={iniciais} />
+    </>
   );
 
   return (
     <div className="flex min-h-screen">
       {/* Sidebar desktop */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-surface p-4 lg:flex">
-        <Marca />
-        <div className="mt-6 flex-1">
-          <NavLinks />
-        </div>
-        <UserBox nome={profile.nome} cargo={CARGO_LABEL[profile.cargo]} iniciais={iniciais} />
-      </aside>
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-surface p-4 lg:flex">{sidebar}</aside>
 
       {/* Drawer mobile */}
       {aberto && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/30" onClick={() => setAberto(false)} />
           <aside className="absolute left-0 top-0 flex h-full w-64 flex-col border-r border-border bg-surface p-4">
-            <Marca />
-            <div className="mt-6 flex-1">
-              <NavLinks />
-            </div>
-            <UserBox nome={profile.nome} cargo={CARGO_LABEL[profile.cargo]} iniciais={iniciais} />
+            {sidebar}
           </aside>
         </div>
       )}
 
       {/* Conteúdo */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Topbar mobile */}
         <header className="flex items-center justify-between border-b border-border bg-surface px-4 py-3 lg:hidden">
           <button onClick={() => setAberto(true)} className="btn-ghost px-2" aria-label="Menu">
             ☰
@@ -106,15 +68,43 @@ export function AppShell({
   );
 }
 
-function UserBox({
-  nome,
-  cargo,
-  iniciais,
-}: {
-  nome: string | null;
-  cargo: string;
-  iniciais: string;
-}) {
+function NavLinks({ onNavigate }: { onNavigate: () => void }) {
+  const pathname = usePathname();
+  return (
+    <nav className="flex flex-col gap-1">
+      {NAV.map((item) => {
+        const ativo = pathname.startsWith(item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={onNavigate}
+            className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+              ativo ? "bg-primary-soft text-primary" : "text-foreground hover:bg-surface-2"
+            }`}
+          >
+            <span className="text-base">{item.icon}</span>
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function Marca({ nome }: { nome: string }) {
+  return (
+    <div className="flex items-center gap-2 px-1">
+      <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary font-semibold text-primary-fg">P</span>
+      <div className="leading-tight">
+        <div className="text-sm font-semibold">{nome}</div>
+        <div className="text-xs text-muted">Prospecta</div>
+      </div>
+    </div>
+  );
+}
+
+function UserBox({ nome, cargo, iniciais }: { nome: string | null; cargo: string; iniciais: string }) {
   return (
     <div className="mt-4 border-t border-border pt-4">
       <div className="flex items-center gap-3 px-1">
@@ -127,9 +117,7 @@ function UserBox({
         </div>
       </div>
       <form action={signOut} className="mt-3">
-        <button className="btn-ghost w-full justify-start text-sm text-muted">
-          ⏻ Sair
-        </button>
+        <button className="btn-ghost w-full justify-start text-sm text-muted">⏻ Sair</button>
       </form>
     </div>
   );

@@ -6,10 +6,10 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 
 export type OnboardingState = { error?: string } | undefined;
 
-// Cria a organização (clínica) e o perfil do dono (cargo admin).
+// Cria a empresa, o perfil do dono, o agente SDR e a conexão de WhatsApp (vazia).
 // Usa o cliente admin (service_role) porque, neste instante, o usuário ainda
 // não tem organization_id — então o RLS normal bloquearia a inserção.
-export async function criarClinica(
+export async function criarEmpresa(
   _prev: OnboardingState,
   formData: FormData,
 ): Promise<OnboardingState> {
@@ -19,12 +19,12 @@ export async function criarClinica(
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const nomeClinica = String(formData.get("nome_clinica") || "").trim();
-  const cidade = String(formData.get("cidade") || "").trim();
-  const telefone = String(formData.get("telefone") || "").trim();
-  const seuNome = String(formData.get("seu_nome") || "").trim();
-  if (!nomeClinica || !seuNome)
-    return { error: "Informe o nome da clínica e o seu nome." };
+  const val = (k: string) => String(formData.get(k) || "").trim();
+  const nomeEmpresa = val("nome_empresa");
+  const seuNome = val("seu_nome");
+  const oferta = val("oferta");
+  if (!nomeEmpresa || !seuNome || !oferta)
+    return { error: "Preencha o nome da empresa, o seu nome e o que você vende." };
 
   const admin = createAdminClient();
 
@@ -34,35 +34,32 @@ export async function criarClinica(
     .select("organization_id")
     .eq("id", user.id)
     .maybeSingle();
+  if (perfilExistente?.organization_id) redirect("/app/dashboard");
 
-  if (perfilExistente?.organization_id) {
-    redirect("/app/dashboard");
-  }
-
-  // 1. Cria a organização.
   const { data: org, error: orgErr } = await admin
     .from("organizations")
-    .insert({
-      nome: nomeClinica,
-      cidade: cidade || null,
-      telefone: telefone || null,
-      onboarding_completo: true,
-    })
+    .insert({ nome: nomeEmpresa, site: val("site") || null })
     .select()
     .single();
-  if (orgErr || !org) return { error: "Erro ao criar a clínica: " + orgErr?.message };
+  if (orgErr || !org) return { error: "Erro ao criar a empresa: " + orgErr?.message };
 
-  // 2. Cria o perfil do dono como admin e profissional.
   const { error: profErr } = await admin.from("profiles").upsert({
     id: user.id,
     organization_id: org.id,
     nome: seuNome,
     email: user.email,
     cargo: "admin",
-    is_profissional: true,
   });
   if (profErr) return { error: "Erro ao criar seu perfil: " + profErr.message };
 
+  // Agente já nasce com o essencial: a IA funciona no Simulador desde o 1º minuto.
+  await admin.from("agents").insert({
+    organization_id: org.id,
+    oferta,
+    publico_ideal: val("publico_ideal") || null,
+  });
+  await admin.from("whatsapp_connections").insert({ organization_id: org.id });
+
   revalidatePath("/", "layout");
-  redirect("/app/dashboard");
+  redirect("/app/agente?novo=1");
 }

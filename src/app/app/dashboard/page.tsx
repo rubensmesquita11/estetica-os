@@ -1,120 +1,125 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { getProfile } from "@/lib/auth";
-import { STATUS_COLOR, STATUS_LABEL, type AppointmentStatus } from "@/lib/types";
+import { exigirOrgId } from "@/lib/auth";
+import { TEMPERATURA, formatarTelefone, type Lead } from "@/lib/types";
+import { agoraISO, dataHora, diasAtras, tempoRelativo } from "@/lib/tempo";
 
-function brl(v: number) {
-  return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+function pct(a: number, b: number) {
+  return b ? Math.round((a / b) * 100) : 0;
 }
 
 export default async function DashboardPage() {
+  const orgId = await exigirOrgId();
   const supabase = await createClient();
-  const profile = await getProfile();
+  const desde = diasAtras(30);
 
-  const agora = new Date();
-  const inicioDia = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
-  const fimDia = new Date(inicioDia.getTime() + 24 * 60 * 60 * 1000);
-  const inicioMes = new Date(agora.getFullYear(), agora.getMonth(), 1);
+  const contar = (fn: (q: ReturnType<typeof base>) => ReturnType<typeof base>) => fn(base()).then((r) => r.count ?? 0);
+  function base() {
+    return supabase.from("leads").select("id", { count: "exact", head: true }).gte("created_at", desde);
+  }
 
-  // Consultas em paralelo (RLS garante que só vêm dados desta clínica).
-  const [pacientesR, hojeR, mesR, pendentesR] = await Promise.all([
-    supabase.from("patients").select("id", { count: "exact", head: true }),
-    supabase
-      .from("appointments")
-      .select("id, inicio, status, valor, patients(nome), procedures(nome)")
-      .gte("inicio", inicioDia.toISOString())
-      .lt("inicio", fimDia.toISOString())
-      .order("inicio", { ascending: true }),
-    supabase
-      .from("appointments")
-      .select("valor")
-      .eq("status", "finalizado")
-      .gte("inicio", inicioMes.toISOString()),
-    supabase
-      .from("appointments")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "aguardando")
-      .gte("inicio", inicioDia.toISOString()),
-  ]);
+  const [total, responderam, qualificados, reunioes, precisamHumano, msgsIA, { data: quentes }, { data: proximas }, { data: agent }, { data: conn }] =
+    await Promise.all([
+      contar((q) => q),
+      contar((q) => q.not("ultima_resposta_lead_at", "is", null)),
+      contar((q) => q.in("status", ["qualificado", "reuniao_agendada", "ganho"])),
+      contar((q) => q.in("status", ["reuniao_agendada", "ganho"])),
+      supabase.from("leads").select("id", { count: "exact", head: true }).eq("ia_ativa", false)
+        .in("status", ["novo", "em_conversa", "qualificado"]).then((r) => r.count ?? 0),
+      supabase.from("messages").select("id", { count: "exact", head: true }).eq("autor", "ia").gte("created_at", desde)
+        .then((r) => r.count ?? 0),
+      supabase.from("leads").select("*").in("status", ["em_conversa", "qualificado"]).order("score", { ascending: false }).limit(6),
+      supabase.from("meetings").select("id, inicio, notas, lead_id, leads(nome, telefone)").eq("status", "agendada")
+        .gte("inicio", agoraISO()).order("inicio").limit(6),
+      supabase.from("agents").select("ativo, descricao_empresa").eq("organization_id", orgId).maybeSingle(),
+      supabase.from("whatsapp_connections").select("api_url").eq("organization_id", orgId).maybeSingle(),
+    ]);
 
-  const totalPacientes = pacientesR.count ?? 0;
-  const hoje = hojeR.data ?? [];
-  const receitaMes = (mesR.data ?? []).reduce((s, a) => s + (a.valor ?? 0), 0);
-  const pendentes = pendentesR.count ?? 0;
-
-  const primeiroNome = (profile?.nome ?? "").split(" ")[0];
-
-  const cards = [
-    { label: "Atendimentos hoje", valor: String(hoje.length), icon: "📅" },
-    { label: "Faturamento do mês", valor: brl(receitaMes), icon: "💰" },
-    { label: "Pacientes cadastrados", valor: String(totalPacientes), icon: "👤" },
-    { label: "Aguardando confirmação", valor: String(pendentes), icon: "⏳" },
+  const kpis = [
+    { label: "Leads (30 dias)", valor: total, sub: `${msgsIA} mensagens enviadas pela IA` },
+    { label: "Taxa de resposta", valor: `${pct(responderam, total)}%`, sub: `${responderam} responderam` },
+    { label: "Qualificados", valor: qualificados, sub: `${pct(qualificados, total)}% dos leads` },
+    { label: "Reuniões agendadas", valor: reunioes, sub: `${pct(reunioes, total)}% de conversão` },
   ];
 
+  const pendencias = [
+    !agent?.descricao_empresa && { href: "/app/agente", texto: "Complete o playbook do agente (sobre a empresa, objeções)" },
+    !conn?.api_url && { href: "/app/whatsapp", texto: "Conecte o WhatsApp para a IA começar a atender" },
+    agent && !agent.ativo && { href: "/app/agente", texto: "O agente está desligado" },
+  ].filter(Boolean) as { href: string; texto: string }[];
+
   return (
-    <div className="mx-auto max-w-5xl">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">
-            Olá{primeiroNome ? `, ${primeiroNome}` : ""} 👋
-          </h1>
-          <p className="text-sm text-muted">Aqui está o resumo da sua clínica hoje.</p>
-        </div>
-        <Link href="/app/agenda" className="btn-primary">+ Novo agendamento</Link>
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold">Dashboard</h1>
+        <p className="mt-1 text-sm text-muted">O que o seu SDR de IA gerou nos últimos 30 dias.</p>
       </div>
 
-      {/* KPIs */}
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map((c) => (
-          <div key={c.label} className="card">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted">{c.label}</span>
-              <span>{c.icon}</span>
-            </div>
-            <div className="mt-2 text-2xl font-semibold">{c.valor}</div>
+      {pendencias.length > 0 && (
+        <div className="card space-y-2 border-warning/40 bg-warning-soft">
+          {pendencias.map((p) => (
+            <Link key={p.texto} href={p.href} className="block text-sm font-medium hover:underline">⚠️ {p.texto} →</Link>
+          ))}
+        </div>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {kpis.map((k) => (
+          <div key={k.label} className="card">
+            <div className="text-sm text-muted">{k.label}</div>
+            <div className="mt-1 text-3xl font-semibold tabular-nums">{k.valor}</div>
+            <div className="mt-1 text-xs text-muted">{k.sub}</div>
           </div>
         ))}
       </div>
 
-      {/* Agenda de hoje */}
-      <div className="mt-6 card">
-        <div className="flex items-center justify-between">
-          <h2 className="font-semibold">Agenda de hoje</h2>
-          <Link href="/app/agenda" className="text-sm font-medium text-primary hover:underline">
-            Ver agenda
-          </Link>
+      {precisamHumano > 0 && (
+        <Link href="/app/leads?status=humano" className="card flex items-center justify-between border-danger/40 bg-danger-soft hover:opacity-90">
+          <span className="text-sm font-medium text-danger">👤 {precisamHumano} lead(s) esperando um vendedor humano</span>
+          <span className="text-sm text-danger">Ver →</span>
+        </Link>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="card">
+          <h2 className="font-semibold">🔥 Leads mais quentes</h2>
+          <ul className="mt-3 divide-y divide-border">
+            {(quentes as Lead[] | null)?.length ? (
+              (quentes as Lead[]).map((l) => (
+                <li key={l.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <Link href={`/app/leads/${l.id}`} className="min-w-0 truncate font-medium hover:text-primary">
+                    {l.nome || formatarTelefone(l.telefone)}
+                    <span className="ml-2 text-xs font-normal text-muted">{tempoRelativo(l.ultima_interacao_at)}</span>
+                  </Link>
+                  <span className={`badge shrink-0 ${TEMPERATURA[l.temperatura].classe}`}>{TEMPERATURA[l.temperatura].icon} {l.score}</span>
+                </li>
+              ))
+            ) : (
+              <li className="py-6 text-center text-sm text-muted">Nenhuma conversa em andamento.</li>
+            )}
+          </ul>
         </div>
 
-        {hoje.length === 0 ? (
-          <div className="py-10 text-center">
-            <div className="text-3xl">🗓️</div>
-            <p className="mt-2 text-sm text-muted">Nenhum atendimento agendado para hoje.</p>
-            <Link href="/app/agenda" className="btn-outline mt-4">Agendar agora</Link>
-          </div>
-        ) : (
-          <ul className="mt-4 divide-y divide-border">
-            {hoje.map((a) => {
-              const paciente = (a.patients as { nome?: string } | null)?.nome ?? "Paciente";
-              const proc = (a.procedures as { nome?: string } | null)?.nome ?? "—";
-              const hora = new Date(a.inicio).toLocaleTimeString("pt-BR", {
-                hour: "2-digit",
-                minute: "2-digit",
-              });
-              return (
-                <li key={a.id} className="flex items-center gap-4 py-3">
-                  <span className="w-14 text-sm font-medium tabular-nums">{hora}</span>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium">{paciente}</div>
-                    <div className="truncate text-xs text-muted">{proc}</div>
-                  </div>
-                  <span className={`badge ${STATUS_COLOR[a.status as AppointmentStatus]}`}>
-                    {STATUS_LABEL[a.status as AppointmentStatus]}
-                  </span>
-                </li>
-              );
-            })}
+        <div className="card">
+          <h2 className="font-semibold">📅 Próximas reuniões</h2>
+          <ul className="mt-3 divide-y divide-border">
+            {proximas?.length ? (
+              proximas.map((m) => {
+                const lead = (Array.isArray(m.leads) ? m.leads[0] : m.leads) as { nome: string | null; telefone: string } | null;
+                return (
+                  <li key={m.id} className="py-2.5 text-sm">
+                    <Link href={`/app/leads/${m.lead_id}`} className="font-medium hover:text-primary">
+                      {dataHora(m.inicio)} · {lead?.nome || (lead && formatarTelefone(lead.telefone))}
+                    </Link>
+                    {m.notas && <p className="truncate text-xs text-muted">{m.notas}</p>}
+                  </li>
+                );
+              })
+            ) : (
+              <li className="py-6 text-center text-sm text-muted">Nenhuma reunião agendada ainda.</li>
+            )}
           </ul>
-        )}
+        </div>
       </div>
     </div>
   );

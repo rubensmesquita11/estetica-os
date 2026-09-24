@@ -1,139 +1,126 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { ProposalForm } from "@/components/proposal-form";
-import { TemperaturaSelect, PropostaStatusSelect } from "@/components/lead-controls";
-import { LeadMoveSelect } from "@/components/lead-move-select";
-import { converterEmPaciente } from "../actions";
+import { exigirOrgId } from "@/lib/auth";
+import { ActionForm } from "@/components/action-form";
+import { SubmitButton } from "@/components/submit-button";
 import {
-  PROPOSTA_STATUS_COLOR,
-  PROPOSTA_STATUS_LABEL,
+  STATUS,
+  STATUS_CLASSE,
+  STATUS_LABEL,
+  TEMPERATURA,
+  formatarTelefone,
   type Lead,
-  type Temperatura,
-} from "@/lib/pipeline";
+  type Meeting,
+  type Message,
+} from "@/lib/types";
+import { dataHora } from "@/lib/tempo";
+import { alternarIA, enviarManual, iaResponderAgora, mudarStatus } from "../actions";
 
-function brl(v: number) {
-  return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
+const AUTOR = {
+  lead: { label: "Lead", classe: "bg-surface border border-border self-start" },
+  ia: { label: "🤖 IA", classe: "bg-primary text-primary-fg self-end" },
+  humano: { label: "👤 Vendedor", classe: "bg-success text-white self-end" },
+};
 
-export default async function LeadPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await exigirOrgId();
   const supabase = await createClient();
 
   const { data } = await supabase.from("leads").select("*").eq("id", id).single();
   if (!data) notFound();
   const lead = data as Lead;
 
-  const { data: propostas } = await supabase
-    .from("proposals")
-    .select("*, proposal_items(descricao, quantidade, valor_unitario)")
-    .eq("lead_id", id)
-    .order("created_at", { ascending: false });
-
-  const converter = converterEmPaciente.bind(null, id);
+  const [{ data: msgs }, { data: reunioes }] = await Promise.all([
+    supabase.from("messages").select("*").eq("lead_id", id).order("created_at", { ascending: true }),
+    supabase.from("meetings").select("*").eq("lead_id", id).order("inicio", { ascending: true }),
+  ]);
+  const mensagens = (msgs ?? []) as Message[];
+  const meetings = (reunioes ?? []) as Meeting[];
+  const temp = TEMPERATURA[lead.temperatura];
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <Link href="/app/leads" className="text-sm text-muted hover:underline">← Voltar para o funil</Link>
-
-      {/* Cabeçalho */}
-      <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">{lead.nome}</h1>
-          <p className="text-sm text-muted">
-            {[lead.telefone, lead.origem].filter(Boolean).join(" · ") || "Sem contato"}
-          </p>
-        </div>
-        <div className="flex flex-col items-end gap-2">
-          {lead.patient_id ? (
-            <Link href={`/app/pacientes/${lead.patient_id}`} className="btn-outline">Ver paciente ✓</Link>
-          ) : (
-            <form action={converter}>
-              <button className="btn-primary">Converter em paciente</button>
-            </form>
-          )}
-        </div>
+    <div className="mx-auto max-w-6xl">
+      <Link href="/app/leads" className="text-sm text-muted hover:text-foreground">← Leads</Link>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-semibold">{lead.nome || formatarTelefone(lead.telefone)}</h1>
+        <span className={`badge ${STATUS_CLASSE[lead.status]}`}>{STATUS_LABEL[lead.status]}</span>
+        <span className={`badge ${temp.classe}`}>{temp.icon} {temp.label} · {lead.score}</span>
       </div>
 
-      {/* Controles */}
-      <div className="mt-5 grid gap-4 sm:grid-cols-3">
-        <div className="card">
-          <div className="text-sm text-muted">Valor potencial</div>
-          <div className="mt-1 text-xl font-semibold">{brl(lead.valor_potencial)}</div>
-        </div>
-        <div className="card">
-          <div className="mb-1 text-sm text-muted">Etapa do funil</div>
-          <LeadMoveSelect id={lead.id} status={lead.status} />
-        </div>
-        <div className="card">
-          <div className="mb-1 text-sm text-muted">Temperatura</div>
-          <TemperaturaSelect id={lead.id} temperatura={lead.temperatura as Temperatura} />
-        </div>
-      </div>
-
-      {/* Dados */}
-      {(lead.procedimento_interesse || lead.email || lead.instagram || lead.observacoes) && (
-        <div className="mt-4 card">
-          <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
-            {lead.procedimento_interesse && <Campo label="Interesse" valor={lead.procedimento_interesse} />}
-            {lead.email && <Campo label="E-mail" valor={lead.email} />}
-            {lead.instagram && <Campo label="Instagram" valor={lead.instagram} />}
-          </dl>
-          {lead.observacoes && <p className="mt-3 rounded-lg bg-surface-2 p-3 text-sm">{lead.observacoes}</p>}
-        </div>
-      )}
-
-      {/* Propostas existentes */}
-      <div className="mt-6">
-        <h2 className="mb-3 font-semibold">Propostas</h2>
-        {!propostas || propostas.length === 0 ? (
-          <p className="card py-6 text-center text-sm text-muted">Nenhuma proposta ainda.</p>
-        ) : (
-          <div className="space-y-3">
-            {propostas.map((p) => {
-              const itens = (p.proposal_items as { quantidade: number; valor_unitario: number }[]) ?? [];
-              const subtotal = itens.reduce((s, i) => s + i.quantidade * i.valor_unitario, 0);
-              const total = Math.max(0, subtotal - (p.desconto || 0));
-              return (
-                <div key={p.id} className="card">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium">{p.titulo}</span>
-                    <div className="flex items-center gap-2">
-                      <span className={`badge ${PROPOSTA_STATUS_COLOR[p.status]}`}>
-                        {PROPOSTA_STATUS_LABEL[p.status]}
-                      </span>
-                      <PropostaStatusSelect leadId={id} propostaId={p.id} status={p.status} />
-                    </div>
-                  </div>
-                  <div className="mt-2 text-sm text-muted">
-                    {itens.length} item(ns) · <span className="font-medium text-foreground">{brl(total)}</span>
-                    {p.condicao_pagamento ? ` · ${p.condicao_pagamento}` : ""}
-                  </div>
-                </div>
-              );
-            })}
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_320px]">
+        {/* Conversa */}
+        <div className="card flex flex-col p-0">
+          <div className="flex max-h-[60vh] min-h-[320px] flex-col gap-3 overflow-y-auto p-5">
+            {mensagens.length === 0 && <p className="m-auto text-sm text-muted">Nenhuma mensagem ainda.</p>}
+            {mensagens.map((m) => (
+              <div key={m.id} className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm ${AUTOR[m.autor].classe}`}>
+                <div className="whitespace-pre-wrap">{m.conteudo}</div>
+                <div className="mt-1 text-[11px] opacity-70">{AUTOR[m.autor].label} · {dataHora(m.created_at)}</div>
+              </div>
+            ))}
           </div>
-        )}
-      </div>
+          <ActionForm action={enviarManual.bind(null, lead.id)} className="border-t border-border p-4">
+            <div className="flex gap-2">
+              <textarea name="texto" rows={2} className="input" placeholder="Escrever como vendedor (pausa a IA neste lead)" />
+              <SubmitButton className="btn-primary shrink-0" pendingText="…">Enviar</SubmitButton>
+            </div>
+          </ActionForm>
+        </div>
 
-      {/* Nova proposta */}
-      <div className="mt-6 card">
-        <h2 className="mb-4 font-semibold">Nova proposta</h2>
-        <ProposalForm leadId={id} />
-      </div>
-    </div>
-  );
-}
+        {/* Lateral */}
+        <aside className="space-y-4">
+          <div className="card space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold">{lead.ia_ativa ? "🤖 IA no controle" : "👤 Humano no controle"}</span>
+              <form action={alternarIA.bind(null, lead.id, !lead.ia_ativa)}>
+                <button className="btn-outline px-3 py-1.5 text-xs">{lead.ia_ativa ? "Pausar IA" : "Reativar IA"}</button>
+              </form>
+            </div>
+            <ActionForm action={iaResponderAgora.bind(null, lead.id)}>
+              <SubmitButton className="btn-ghost w-full text-xs" pendingText="IA pensando…">⚡ IA responder agora</SubmitButton>
+            </ActionForm>
+          </div>
 
-function Campo({ label, valor }: { label: string; valor: string }) {
-  return (
-    <div>
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className="text-sm">{valor}</dd>
+          <div className="card space-y-2 text-sm">
+            <h2 className="font-semibold">Resumo da IA</h2>
+            <p className="whitespace-pre-wrap text-muted">{lead.resumo || "A IA ainda não registrou um resumo."}</p>
+          </div>
+
+          <div className="card space-y-1.5 text-sm">
+            <h2 className="mb-1 font-semibold">Dados</h2>
+            <p><span className="text-muted">WhatsApp:</span> {formatarTelefone(lead.telefone)}</p>
+            {lead.empresa && <p><span className="text-muted">Empresa:</span> {lead.empresa}</p>}
+            {lead.cargo && <p><span className="text-muted">Cargo:</span> {lead.cargo}</p>}
+            {lead.email && <p><span className="text-muted">E-mail:</span> {lead.email}</p>}
+            <p><span className="text-muted">Origem:</span> {lead.origem}</p>
+            <p><span className="text-muted">Follow-ups:</span> {lead.followups_enviados}{lead.proximo_followup_at && ` · próximo ${dataHora(lead.proximo_followup_at)}`}</p>
+          </div>
+
+          <form action={mudarStatus.bind(null, lead.id)} className="card space-y-2">
+            <label className="label" htmlFor="status">Mover para</label>
+            <div className="flex gap-2">
+              <select id="status" name="status" defaultValue={lead.status} className="input">
+                {STATUS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+              </select>
+              <button className="btn-outline shrink-0">OK</button>
+            </div>
+          </form>
+
+          {meetings.length > 0 && (
+            <div className="card space-y-2 text-sm">
+              <h2 className="font-semibold">📅 Reuniões</h2>
+              {meetings.map((m) => (
+                <div key={m.id} className="rounded-lg bg-success-soft p-3">
+                  <div className="font-medium text-success">{dataHora(m.inicio)}</div>
+                  {m.notas && <div className="mt-1 text-muted">{m.notas}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }

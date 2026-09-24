@@ -13,24 +13,24 @@ export default function CadastroPage() {
       <div className="w-full max-w-sm">
         <Link href="/" className="mb-8 flex items-center justify-center gap-2">
           <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-fg font-semibold">
-            E
+            P
           </span>
-          <span className="text-lg font-semibold tracking-tight">Estética OS</span>
+          <span className="text-lg font-semibold tracking-tight">Prospecta</span>
         </Link>
 
         <div className="card">
           <h1 className="text-xl font-semibold">Criar conta</h1>
-          <p className="mt-1 text-sm text-muted">Comece a organizar e crescer sua clínica.</p>
+          <p className="mt-1 text-sm text-muted">Coloque um SDR de IA para atender seus leads hoje.</p>
 
           <form action={action} className="mt-6 space-y-4">
             <div>
               <label className="label" htmlFor="nome">Seu nome</label>
-              <input id="nome" name="nome" className="input" placeholder="Dra. Maria" required />
+              <input id="nome" name="nome" className="input" placeholder="Maria Silva" required />
             </div>
             <div>
               <label className="label" htmlFor="email">E-mail</label>
               <input id="email" name="email" type="email" autoComplete="email"
-                className="input" placeholder="voce@clinica.com" required />
+                className="input" placeholder="voce@empresa.com" required />
             </div>
             <div>
               <label className="label" htmlFor="password">Senha</label>

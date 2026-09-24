@@ -20,7 +20,7 @@ export default async function AppLayout({
     .eq("id", user.id)
     .single();
 
-  // Logado mas sem clínica ainda → onboarding.
+  // Logado mas sem empresa ainda → onboarding.
   if (!profile || !profile.organization_id) redirect("/onboarding");
 
   const { data: org } = await supabase

@@ -1,5 +1,6 @@
 // Helpers de autenticação para o SERVIDOR.
 // Retornam o usuário logado junto do seu perfil e organização.
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
 
@@ -28,7 +29,9 @@ export async function getProfile(): Promise<Profile | null> {
   return (data as Profile) ?? null;
 }
 
-// true se o cargo do usuário está na lista permitida.
-export function podeAcessar(cargo: string | undefined, permitidos: string[]) {
-  return !!cargo && permitidos.includes(cargo);
+// Garante usuário logado com empresa; devolve o organization_id.
+export async function exigirOrgId(): Promise<string> {
+  const profile = await getProfile();
+  if (!profile?.organization_id) redirect("/login");
+  return profile.organization_id;
 }

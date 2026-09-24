@@ -8,9 +8,9 @@ const geistSans = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "Estética OS — Sistema operacional para clínicas de estética",
+  title: "Prospecta — SDR de IA que atende, qualifica e agenda pelo WhatsApp",
   description:
-    "Gestão completa para biomédicas estetas e clínicas: pacientes, agenda, prontuário, vendas, financeiro e recorrência em um só lugar.",
+    "Seu pré-vendedor de IA 24/7: responde leads em segundos no WhatsApp, qualifica, faz follow-up e agenda reuniões para o seu time fechar.",
 };
 
 export default function RootLayout({

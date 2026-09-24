@@ -1,24 +1,24 @@
 @import "tailwindcss";
 
 /* ═══════════════════════════════════════════════════════════════
-   ESTÉTICA OS — Design System
-   Paleta sofisticada: porcelana quente + plum/mauve + dourado suave.
-   Transmite confiança, sofisticação e alto padrão (seção 23).
+   PROSPECTA — Design System
+   Paleta de produto B2B: neutros frios + índigo (confiança/tecnologia)
+   + verde para resultado (lead qualificado, reunião marcada).
    ═══════════════════════════════════════════════════════════════ */
 :root {
-  --background: #faf7f5;
+  --background: #f7f8fa;
   --surface: #ffffff;
-  --surface-2: #f4eeeb;
-  --foreground: #241f24;
-  --muted: #8a8086;
-  --border: #ece5e2;
+  --surface-2: #f0f2f6;
+  --foreground: #161a23;
+  --muted: #6b7280;
+  --border: #e4e7ec;
 
-  --primary: #8e4d6b;
-  --primary-hover: #7a4059;
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
   --primary-fg: #ffffff;
-  --primary-soft: #f6e9ef;
+  --primary-soft: #eef0ff;
 
-  --accent: #c1934f;
+  --accent: #10b981;
 
   --success: #2f8f6b;
   --success-soft: #e5f3ec;

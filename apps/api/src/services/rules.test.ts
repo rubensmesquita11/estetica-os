@@ -31,3 +31,21 @@ describe("anticópia de prova antiga", () => {
     expect(similarity("coração", "coracao")).toBe(1);
   });
 });
+
+describe("rate limit", () => {
+  it("usa o usuário verificado, nunca o JWT cru", async () => {
+    process.env.SUPABASE_URL = "http://localhost";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "x".repeat(20);
+    process.env.AI_MOCK = "true";
+    const { authHooks } = await import("../auth.js");
+    authHooks.verify = async (t) => (t === "ok" ? { id: "11111111-1111-4111-8111-111111111111" } : null);
+    const { buildApp } = await import("../app.js");
+    const app = await buildApp({ webUrl: "http://x", logger: false });
+    // JWT forjado com sub de outra pessoa → 401 antes de tocar no limite de ninguém
+    const forged = `x.${Buffer.from(JSON.stringify({ sub: "vitima" })).toString("base64url")}.y`;
+    const r = await app.inject({ method: "GET", url: "/today", headers: { authorization: `Bearer ${forged}` } });
+    expect(r.statusCode).toBe(401);
+    expect(r.headers["x-ratelimit-remaining"]).toBeUndefined();
+    await app.close();
+  });
+});

@@ -16,11 +16,12 @@ export const PLAN_LIMITS: Record<Plan, Record<LimitKind, PlanLimit>> = {
     tutor: { window: "month", max: 20 },
     exam: { window: "total", max: 1 },
   },
-  // Pro é "ilimitado" dentro de um teto de uso justo que protege a margem.
+  // Pro é "ilimitado" dentro de um teto de uso justo que protege a margem
+  // (conta no README, seção "Custo de IA por aluno").
   pro: {
-    material: { window: "month", max: 80 },
-    tutor: { window: "month", max: 1500 },
-    exam: { window: "month", max: 60 },
+    material: { window: "month", max: 25 },
+    tutor: { window: "month", max: 200 },
+    exam: { window: "month", max: 15 },
   },
 };
 

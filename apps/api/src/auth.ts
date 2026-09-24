@@ -37,16 +37,7 @@ export async function requireUser(req: FastifyRequest, _reply: FastifyReply) {
   req.user = user;
 }
 
-/** Chave do rate limit: `sub` do JWT (sem verificar, só para agrupar) ou IP. */
+/** Chave do rate limit: usuário verificado pelo auth (onRequest) ou IP. */
 export function rateKey(req: FastifyRequest): string {
-  const token = req.headers.authorization?.slice(7);
-  if (token) {
-    try {
-      const payload = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString());
-      if (typeof payload.sub === "string") return `u:${payload.sub}`;
-    } catch {
-      /* cai no IP */
-    }
-  }
-  return `ip:${req.ip}`;
+  return req.user?.id ? `u:${req.user.id}` : `ip:${req.ip}`;
 }

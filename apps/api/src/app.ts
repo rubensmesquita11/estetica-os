@@ -17,8 +17,9 @@ export async function buildApp(opts: { webUrl: string; logger?: boolean }) {
     origin: opts.webUrl.split(",").map((s) => s.trim()),
     methods: ["GET", "POST", "DELETE", "OPTIONS"],
   });
-  // Rate limit por usuário (sub do JWT) ou IP. Rotas de IA têm limites próprios.
-  await app.register(rateLimit, { max: 120, timeWindow: "1 minute", keyGenerator: rateKey });
+  // Rate limit por usuário já autenticado (roda no preHandler, depois do auth
+  // no onRequest) ou por IP nas rotas públicas. Rotas de IA têm limites próprios.
+  await app.register(rateLimit, { max: 120, timeWindow: "1 minute", hook: "preHandler", keyGenerator: rateKey });
 
   app.setErrorHandler((err: FastifyError | Error, req, reply) => {
     if (err instanceof HttpError) return reply.status(err.status).send({ error: err.message, code: err.code });
@@ -37,7 +38,7 @@ export async function buildApp(opts: { webUrl: string; logger?: boolean }) {
 
   await app.register(webhookRoutes);
   await app.register(async (authed) => {
-    authed.addHook("preHandler", requireUser);
+    authed.addHook("onRequest", requireUser);
     await authed.register(materialRoutes);
     await authed.register(studyRoutes);
     await authed.register(accountRoutes);

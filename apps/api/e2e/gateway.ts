@@ -30,6 +30,11 @@ async function readBody(req: http.IncomingMessage): Promise<Buffer> {
 export async function startGateway(pgrstUrl: string): Promise<{ url: string; close: () => void }> {
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url!, "http://x");
+    res.setHeader("access-control-allow-origin", "*");
+    res.setHeader("access-control-allow-headers", "*");
+    res.setHeader("access-control-allow-methods", "GET,POST,PATCH,PUT,DELETE,OPTIONS");
+    res.setHeader("access-control-expose-headers", "content-range");
+    if (req.method === "OPTIONS") return void res.writeHead(204).end();
     const path = url.pathname;
     try {
       if (path.startsWith("/rest/v1/")) {
@@ -81,6 +86,49 @@ export async function startGateway(pgrstUrl: string): Promise<{ url: string; clo
         }
       }
 
+      // ---- Auth mínimo (dev/e2e): senha é ignorada; JWT assinado com o segredo do PostgREST.
+      if (path.startsWith("/auth/v1/")) {
+        const secret = process.env.JWT_SECRET!;
+        const userJson = (id: string, email: string) => ({
+          id, email, aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" }, user_metadata: {}, created_at: new Date().toISOString(),
+        });
+        const session = (id: string, email: string) => ({
+          access_token: signJwt({ sub: id, role: "authenticated", aud: "authenticated", email }, secret),
+          token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
+          refresh_token: `refresh:${id}:${email}`, user: userJson(id, email),
+        });
+        const send = (status: number, body: unknown) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+        if (path === "/auth/v1/token" && req.method === "POST") {
+          const body = JSON.parse((await readBody(req)).toString() || "{}");
+          if (url.searchParams.get("grant_type") === "refresh_token") {
+            const [, id, email] = String(body.refresh_token).split(":");
+            return send(200, session(id!, email!));
+          }
+          const id = sql(`select id from auth.users where email = '${String(body.email).replace(/'/g, "")}'`);
+          if (!id) return send(400, { error: "invalid_grant", error_description: "Invalid login credentials", msg: "Invalid login credentials" });
+          return send(200, session(id, body.email));
+        }
+        if (path === "/auth/v1/signup" && req.method === "POST") {
+          const body = JSON.parse((await readBody(req)).toString() || "{}");
+          const email = String(body.email).replace(/'/g, "");
+          const meta = JSON.stringify(body.data ?? {}).replace(/'/g, "''");
+          const id = sql(`insert into auth.users (id, email, raw_user_meta_data) values (gen_random_uuid(), '${email}', '${meta}') returning id`);
+          return send(200, session(id, email));
+        }
+        if (path === "/auth/v1/user") {
+          const token = String(req.headers.authorization ?? "").slice(7);
+          try {
+            const [head, body, sig] = token.split(".");
+            if (createHmac("sha256", secret).update(`${head}.${body}`).digest("base64url") !== sig) throw new Error("assinatura");
+            const p = JSON.parse(Buffer.from(body!, "base64url").toString());
+            return send(200, userJson(p.sub, p.email));
+          } catch {
+            return send(401, { msg: "invalid token" });
+          }
+        }
+        if (path === "/auth/v1/logout") return res.writeHead(204).end();
+      }
+
       const del = path.match(/^\/auth\/v1\/admin\/users\/([0-9a-f-]+)$/);
       if (del && req.method === "DELETE") {
         sql(`delete from auth.users where id = '${del[1]}'`);
@@ -93,7 +141,7 @@ export async function startGateway(pgrstUrl: string): Promise<{ url: string; clo
       res.writeHead(500).end(String(e));
     }
   });
-  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  await new Promise<void>((r) => server.listen(Number(process.env.GATEWAY_PORT ?? 0), "127.0.0.1", r));
   const { port } = server.address() as { port: number };
   return { url: `http://127.0.0.1:${port}`, close: () => server.close() };
 }

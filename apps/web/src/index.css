@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-brand-50: #effaf8;
+  --color-brand-100: #d7f2ed;
+  --color-brand-200: #b0e4db;
+  --color-brand-500: #14a391;
+  --color-brand-600: #0f8a7a;
+  --color-brand-700: #0f766e;
+  --color-brand-800: #115e59;
+  --color-brand-900: #134e4a;
+  --color-ink: #10231f;
+  --color-muted: #5b6b67;
+  --color-line: #e3e9e7;
+  --color-canvas: #f6f8f7;
+  --color-streak: #f59e0b;
+}
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-canvas text-ink antialiased; }
+  button { cursor: pointer; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+}
+
+.pb-safe { padding-bottom: calc(env(safe-area-inset-bottom) + 5rem); }
+.flip { transition: transform 0.35s ease; transform-style: preserve-3d; }
+.flip.on { transform: rotateY(180deg); }
+.face { backface-visibility: hidden; }
+.face-back { transform: rotateY(180deg); }

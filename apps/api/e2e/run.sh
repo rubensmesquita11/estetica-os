@@ -30,4 +30,9 @@ PGRST_PID=$!
 for _ in $(seq 1 50); do curl -s -o /dev/null localhost:54332/ && break; sleep 0.2; done
 export PGRST_URL="http://127.0.0.1:54332"
 
-cd "$HERE/.." && npx vitest run --config e2e/vitest.config.ts
+cd "$HERE/.."
+if [[ "${DEV_STACK:-}" == "1" ]]; then
+  GATEWAY_PORT="${GATEWAY_PORT:-54333}" npx tsx e2e/dev-stack.ts
+else
+  npx vitest run --config e2e/vitest.config.ts
+fi

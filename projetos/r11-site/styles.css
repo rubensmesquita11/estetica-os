@@ -264,7 +264,14 @@ details[open] .pm::after{transform:rotate(0)}
 }
 
 /* kart 3D */
-.k3{background:radial-gradient(120% 90% at 70% 40%,#fff 0%,var(--paper) 60%)}
+.k3{background:var(--ink);color:#fff}
+.k3 .eyebrow{color:var(--red-hi)}
+.k3 .head p:not(.eyebrow),.k3 .k3-list span{color:#B9BCC4}
+.k3 .stage3d{border-radius:var(--r);overflow:hidden;background:#0e0f11}
+.k3 .v-hint{color:#8d9098}
+.k3 .vb{background:transparent;border-color:#3a3c42;color:#fff}
+.k3 .vb:hover{border-color:#fff}
+.k3 .vb[aria-pressed=true]{background:#fff;border-color:#fff;color:var(--ink)}
 .k3-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(24px,4vw,56px);align-items:center}
 .k3-list{list-style:none;margin:30px 0 0;padding:0;display:grid;gap:16px}
 .k3-list li{display:grid;gap:2px;padding-left:18px;border-left:3px solid var(--red)}

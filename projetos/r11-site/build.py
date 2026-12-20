@@ -213,27 +213,6 @@ f"""
   </div>
 </section>
 
-<section class="sec k3" id="kart">
-  <div class="wrap k3-grid">
-    <div class="head">
-      <p class="eyebrow">O kart de verdade</p>
-      <h2 class="display">Gire o kart</h2>
-      <p>Arraste para dar a volta. Este é o kart da bateria adulto, fotografado na nossa pista.</p>
-      <ul class="k3-list">
-        <li><b>Para-choque em volta</b><span>Envolve o kart inteiro, e as rodas ficam por dentro dele.</span></li>
-        <li><b>Banco concha</b><span>Segura o corpo nas curvas.</span></li>
-        <li><b>Motor coberto</b><span>Fica fechado dentro da carenagem traseira, junto com as rodas de trás.</span></li>
-      </ul>
-    </div>
-    <div class="viewer spin" id="viewer" tabindex="0" aria-label="Fotos do kart do R11 em volta. Arraste para os lados ou use as setas do teclado." data-frames="kart-front.webp,kart-right.webp,kart-rear.webp,kart-left.webp" data-labels="frente,lado direito,traseira,lado esquerdo">
-      <div class="stage3d"><p class="v-hint" aria-hidden="true">Arraste para girar</p></div>
-      <div class="v-ctrl">
-        <button class="vb" type="button" id="v-front">Frente</button><button class="vb" type="button" id="v-side">Lado</button><button class="vb" type="button" id="v-back">Traseira</button><button class="vb on" type="button" id="v-spin" aria-pressed="true">Pausar giro</button>
-      </div>
-    </div>
-  </div>
-</section>
-
 <section class="sec alt" id="precos">
   <div class="wrap price-grid">
     <div class="head"><p class="eyebrow">Sem surpresa</p><h2 class="display">Preços e horários</h2>

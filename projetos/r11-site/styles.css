@@ -292,3 +292,10 @@ details[open] .pm::after{transform:rotate(0)}
 .vb[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
 @media (max-width:860px){.k3-grid{grid-template-columns:1fr}.stage3d{aspect-ratio:1/1}}
 @media (max-width:560px){.v-ctrl{gap:6px}.vb{padding:0 12px;font-size:13px}}
+
+/* volta no kart com fotos reais */
+.spin .stage3d{aspect-ratio:3/2;user-select:none;-webkit-user-select:none}
+.spin-frame{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.spin .v-hint{z-index:3;color:#fff;background:rgba(14,15,17,.55);padding:6px 12px;border-radius:999px;bottom:12px;backdrop-filter:blur(6px)}
+.spin.dragging .v-hint{opacity:0}
+@media (max-width:860px){.spin .stage3d{aspect-ratio:3/2}}

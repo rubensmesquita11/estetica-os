@@ -106,9 +106,7 @@ FOOT = """</main>
 HOT = """<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>"""
 
 ARROW = ICON["arrow"]
-THREE = """<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
-<script src="kart3d.js"></script>
+THREE = """<script src="spin.js"></script>
 """
 
 # ---------- blocos reutilizados ----------
@@ -218,17 +216,17 @@ f"""
 <section class="sec k3" id="kart">
   <div class="wrap k3-grid">
     <div class="head">
-      <p class="eyebrow">O kart em 3D</p>
+      <p class="eyebrow">O kart de verdade</p>
       <h2 class="display">Gire o kart</h2>
-      <p>Arraste para ver de todos os lados. Este é o kart da bateria adulto, modelado a partir das fotos dos karts da pista.</p>
+      <p>Arraste para dar a volta. Este é o kart da bateria adulto, fotografado na nossa pista.</p>
       <ul class="k3-list">
         <li><b>Para-choque em volta</b><span>Envolve o kart inteiro, e as rodas ficam por dentro dele.</span></li>
         <li><b>Banco concha</b><span>Segura o corpo nas curvas.</span></li>
         <li><b>Motor coberto</b><span>Fica fechado dentro da carenagem traseira, junto com as rodas de trás.</span></li>
       </ul>
     </div>
-    <div class="viewer" id="viewer" tabindex="0" aria-label="Kart do R11 em 3D. Arraste ou use as setas do teclado para girar.">
-      <div class="stage3d"><img class="v-fallback" src="piloto.webp" alt="Kart vermelho número 2 do R11 em curva na pista" width="725" height="1152" loading="lazy"><p class="v-hint" aria-hidden="true">Arraste para girar</p></div>
+    <div class="viewer spin" id="viewer" tabindex="0" aria-label="Fotos do kart do R11 em volta. Arraste para os lados ou use as setas do teclado." data-frames="kart-front.webp,kart-right.webp,kart-rear.webp,kart-left.webp" data-labels="frente,lado direito,traseira,lado esquerdo">
+      <div class="stage3d"><p class="v-hint" aria-hidden="true">Arraste para girar</p></div>
       <div class="v-ctrl">
         <button class="vb" type="button" id="v-front">Frente</button><button class="vb" type="button" id="v-side">Lado</button><button class="vb" type="button" id="v-back">Traseira</button><button class="vb on" type="button" id="v-spin" aria-pressed="true">Pausar giro</button>
       </div>

@@ -1,8 +1,8 @@
 /* Kart do R11 em 3D (three.js r147).
-   Modelado a partir da foto do kart nº 2 da pista. Para parecer real:
-   piso escuro e brilhante da pista com reflexo, luz de garagem (fluorescentes no teto),
-   sombras projetadas, para-choque moldado com sulco, pintura com adesivos e mecânica visível.
-   Medidas aproximadas em metros; a frente do kart aponta para +z. */
+   Modelado a partir das fotos do kart real da pista (frente, trás e as duas laterais), com o número 11:
+   carroceria preta com grafismo vermelho e branco, traseira fechada com entradas de ar,
+   para-choque de faixa lisa com parafusos, torre frontal com placa amarela, tanque translúcido.
+   Cena: piso escuro brilhante com reflexo, luz de garagem e sombras. A frente aponta para +z. */
 {
   const box = document.getElementById("viewer");
   const fallback = () => box && box.classList.add("nogl");
@@ -33,7 +33,7 @@
     };
     for (let r = -3; r <= 3; r++) for (let c = -2; c <= 2; c++) lamp(0.25, 2.2, c * 2.2, 5, r * 2.6, 6, [c * 2.2, 0, r * 2.6]);
     lamp(10, 3, 0, 1.5, 8, 0.5);                           // parede clara à frente
-    lamp(3, 4, -8, 3.5, 0, 0.7, [0, 1, 0], [0.62, 0.45, 1]); // luz roxa lateral, como na pista
+    lamp(3, 4, -8, 3.5, 0, 0.35, [0, 1, 0]); // luz lateral fraca
     lamp(3, 6, 8, 2, -2, 1.0);
     lamp(16, 16, 0, -1, 0, 0.12, [0, 0, 0]);               // chão escuro rebatendo pouco
     const pm = new T3.PMREMGenerator(renderer);
@@ -49,7 +49,7 @@
     Object.assign(key.shadow.camera, {left: -1.8, right: 1.8, top: 1.8, bottom: -1.8, near: 1, far: 10});
     scene.add(key);
     const fill = new T3.DirectionalLight(0xffffff, 0.35); fill.position.set(3, 2, 4); scene.add(fill);
-    const purple = new T3.DirectionalLight(0x8f63ff, 0.3); purple.position.set(-4, 3.5, -2.5); scene.add(purple);
+    const purple = new T3.DirectionalLight(0xc9d2ff, 0.12); purple.position.set(-4, 3.5, -2.5); scene.add(purple);
     scene.add(new T3.HemisphereLight(0xdde3ff, 0x101012, 0.25));
 
     // ---------- texturas procedurais ----------
@@ -140,182 +140,190 @@
     };
     const tube = (pts, r = 0.016, mat = steel) => add(new T3.TubeGeometry(new T3.CatmullRomCurve3(pts.map(p => V3(...p))), 48, r, 12), mat);
 
-    // ---------- adesivos (pintura) ----------
-    await Promise.all(["800 100px Archivo", "700 100px Archivo"].map(f => document.fonts.load(f))).catch(() => {});
-    const font = (w, px) => `${w} ${px}px Archivo, Arial, sans-serif`;
-    // textura mapeada pelas coordenadas do perfil (z, y) em metros
-    const livery = (z0, z1, y0, y1, draw, flip) => {
+    // ---------- adesivos (fotos do kart real: preto com grafismo vermelho e branco) ----------
+    await Promise.all(["800 100px Archivo", "700 100px Archivo", "800 100px Manrope"].map(f => document.fonts.load(f))).catch(() => {});
+    const font = (w, px, fam = "Archivo") => `${w} ${px}px ${fam}, Arial, sans-serif`;
+    const decalMat = c => new T3.MeshPhysicalMaterial({map: tex(c, true), transparent: true, roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.2, polygonOffset: true, polygonOffsetFactor: -4, envMapIntensity: 0.8});
+    const decal = (w, h, draw, mat = decalMat) => { const W = 1024, H = Math.round(W * h / w), [c, g] = canvas(W, H); draw(g, W, H); return new T3.Mesh(new T3.PlaneGeometry(w, h), mat(c)); };
+    // textura mapeada pelas coordenadas do perfil (z, y) em metros, para as laterais
+    const livery = (z0, z1, y0, y1, draw, flip, base) => {
       const W = 1024, H = Math.round(W * (y1 - y0) / (z1 - z0)), [c, g] = canvas(W, H);
       draw(g, W, H);
       const t = tex(c, true); t.wrapS = t.wrapT = T3.ClampToEdgeWrapping;
       const w = z1 - z0, h = y1 - y0;
       if (flip) { t.repeat.set(-1 / w, 1 / h); t.offset.set(1 + z0 / w, -y0 / h); }
       else { t.repeat.set(1 / w, 1 / h); t.offset.set(-z0 / w, -y0 / h); }
-      return paint({color: 0xffffff, map: t});
+      const m = base.clone(); m.color = new T3.Color(0xffffff); m.map = t; return m;
     };
-    const podArt = (g, W, H) => {                          // vermelho, faixa branca inclinada com marca, friso preto
-      g.fillStyle = "#C90A12"; g.fillRect(0, 0, W, H);
-      g.fillStyle = "#0f1012"; g.beginPath(); g.moveTo(0, H * 0.78); g.lineTo(W, H * 0.66); g.lineTo(W, H); g.lineTo(0, H); g.fill();
-      g.fillStyle = "#f2f2f0"; g.beginPath(); g.moveTo(W * 0.1, H * 0.7); g.lineTo(W * 0.86, H * 0.6); g.lineTo(W * 0.9, H * 0.3); g.lineTo(W * 0.18, H * 0.38); g.closePath(); g.fill();
-      g.save(); g.translate(W * 0.22, H * 0.6); g.rotate(-0.1); g.transform(1, 0, -0.2, 1, 0, 0);
-      g.fillStyle = "#C90A12"; g.font = font(800, H * 0.26); g.textBaseline = "alphabetic"; g.fillText("R11", 0, 0);
-      g.fillStyle = "#0f1012"; g.font = font(700, H * 0.1); g.fillText("KART INDOOR", W * 0.29, -H * 0.02);
-      g.restore();
-      g.strokeStyle = "#f2f2f0"; g.lineWidth = H * 0.02; g.beginPath(); g.moveTo(0, H * 0.82); g.lineTo(W, H * 0.7); g.stroke();
+    const RED_S = "#d7141c", WHITE_S = "#f1f1ef", BLACK_S = "#0d0e10";
+    const brand = (g, x, y, px, col = BLACK_S) => { g.save(); g.translate(x, y); g.transform(1, 0, -0.22, 1, 0, 0); g.fillStyle = col; g.font = font(800, px, "Manrope"); g.textBaseline = "middle"; g.fillText("r11kartindoor", 0, 0); g.restore(); };
+    const stripes = (g, W, H) => {                         // faixas vermelhas inclinadas e respingos, como no adesivo real
+      g.fillStyle = WHITE_S; g.fillRect(0, 0, W, H);
+      g.fillStyle = RED_S;
+      for (let k = 0; k < 5; k++) { const x = W * (0.48 + k * 0.1); g.beginPath(); g.moveTo(x, H); g.lineTo(x + W * 0.06, H); g.lineTo(x + W * 0.2, 0); g.lineTo(x + W * 0.14, 0); g.fill(); }
+      g.fillStyle = "rgba(13,14,16,.85)"; g.beginPath(); g.moveTo(W * 0.42, H); g.lineTo(W * 0.47, H); g.lineTo(W * 0.62, 0); g.lineTo(W * 0.57, 0); g.fill();
     };
-    const noseArt = (g, W, H) => {
-      g.fillStyle = "#C90A12"; g.fillRect(0, 0, W, H);
-      g.fillStyle = "#f2f2f0"; g.beginPath(); g.moveTo(W * 0.15, H * 0.2); g.lineTo(W, H * 0.55); g.lineTo(W, H * 0.75); g.lineTo(W * 0.1, H * 0.4); g.fill();
-      g.fillStyle = "#0f1012"; g.fillRect(0, H * 0.82, W, H * 0.18);
+    const brandDecal = (w, h) => decal(w, h, (g, W, H) => { stripes(g, W, H); brand(g, W * 0.05, H * 0.5, H * 0.42, BLACK_S); });
+    const plate = (w, h) => decal(w, h, (g, W, H) => {     // placa amarela do número, como na foto
+      const r = H * 0.22; g.fillStyle = BLACK_S; g.beginPath(); g.roundRect ? g.roundRect(0, 0, W, H, r) : g.rect(0, 0, W, H); g.fill();
+      g.fillStyle = "#f2cf1d"; g.beginPath(); g.roundRect ? g.roundRect(W * 0.05, H * 0.07, W * 0.9, H * 0.86, r * 0.8) : g.rect(W * 0.05, H * 0.07, W * 0.9, H * 0.86); g.fill();
+      g.fillStyle = BLACK_S; g.font = font(800, H * 0.78); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("11", W / 2, H * 0.55);
+    });
+    const checker = (w, h) => decal(w, h, (g, W, H) => {
+      g.fillStyle = WHITE_S; g.fillRect(0, 0, W, H);
+      const s = H / 5; g.fillStyle = BLACK_S;
+      for (let i = 0; i < W / s; i++) for (let j = 0; j < 5; j++) if ((i + j) % 2 && (i * s < W * 0.3 || i * s > W * 0.7)) g.fillRect(i * s, j * s, s, s);
+      g.fillStyle = RED_S; g.beginPath(); g.moveTo(W * 0.3, H); g.lineTo(W * 0.42, 0); g.lineTo(W * 0.46, 0); g.lineTo(W * 0.34, H); g.fill();
+      g.beginPath(); g.moveTo(W * 0.7, H); g.lineTo(W * 0.58, 0); g.lineTo(W * 0.54, 0); g.lineTo(W * 0.66, H); g.fill();
+      brand(g, W * 0.36, H * 0.75, H * 0.16, BLACK_S);
+    });
+    const podArt = (g, W, H) => {                          // lateral preta; grafismo vermelho e branco no alto, perto do banco
+      g.fillStyle = BLACK_S; g.fillRect(0, 0, W, H);
+      g.fillStyle = WHITE_S; g.beginPath(); g.moveTo(W * 0.12, H * 0.2); g.lineTo(W * 0.74, H * 0.3); g.lineTo(W * 0.78, H * 0.36); g.lineTo(W * 0.2, H * 0.34); g.fill();
+      g.fillStyle = RED_S; g.beginPath(); g.moveTo(W * 0.18, H * 0.36); g.lineTo(W * 0.8, H * 0.38); g.lineTo(W * 0.62, H * 0.45); g.lineTo(W * 0.3, H * 0.44); g.fill();
+      for (let k = 0; k < 4; k++) { g.beginPath(); const x = W * (0.3 + k * 0.08); g.moveTo(x, H * 0.18); g.lineTo(x + W * 0.025, H * 0.18); g.lineTo(x + W * 0.06, H * 0.3); g.lineTo(x + W * 0.035, H * 0.3); g.fill(); }
+      brand(g, W * 0.28, H * 0.27, H * 0.05, BLACK_S);
     };
+
+    // ---------- materiais da carroceria ----------
+    const body = new T3.MeshPhysicalMaterial({color: 0x0c0d0f, roughness: 0.42, roughnessMap: plasticRough, clearcoat: 0.6, clearcoatRoughness: 0.3, bumpMap: grain, bumpScale: 0.0005, envMapIntensity: 1.0});
+    const hole = new T3.MeshStandardMaterial({color: 0x040405, roughness: 0.9});
+    const plateAlu = new T3.MeshStandardMaterial({color: 0xbfc3c8, metalness: 0.9, roughness: 0.35, bumpMap: (() => { const [c, g] = canvas(256); g.fillStyle = "#808080"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#d0d0d0";
+      for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) { g.save(); g.translate(i * 16 + (j % 2) * 8, j * 16); g.rotate((i + j) % 2 ? 0.6 : -0.6); g.fillRect(-5, -1.5, 10, 3); g.restore(); }
+      const t = tex(c); t.repeat.set(4, 6); return t; })(), bumpScale: 0.002});   // assoalho xadrez de alumínio
+    const tankMat = new T3.MeshPhysicalMaterial({color: 0xf3eee8, roughness: 0.4, transparent: true, opacity: 0.7, clearcoat: 0.3, side: T3.DoubleSide});
+    const fuelMat = new T3.MeshStandardMaterial({color: 0xe27b72, roughness: 0.3, transparent: true, opacity: 0.6});
 
     // ---------- rodas ----------
     const wheel = (R, w, x, z) => {
-      const rr = R * 0.6, h = w / 2, b = 0.03;
+      const rr = R * 0.58, h = w / 2, b = 0.03;
       const prof = smooth([[rr, -h + 0.004], [R - b, -h], [R - 0.006, -h + 0.01], [R, -h + b], [R, h - b], [R - 0.006, h - 0.01], [R - b, h], [rr, h - 0.004]], 5).map(([a, c]) => V2(a, c));
       const g = new T3.Group(); g.position.set(x, R, z); kart.add(g);
-      const tire = new T3.Mesh(new T3.LatheGeometry(prof, 72), rubber); tire.rotation.z = Math.PI / 2; tire.castShadow = tire.receiveShadow = true; g.add(tire);
-      const out = Math.sign(x);
-      const lip = new T3.Mesh(new T3.TorusGeometry(rr - 0.004, 0.006, 8, 48), rimMat); lip.rotation.y = Math.PI / 2; lip.position.x = out * (h - 0.012); g.add(lip);
-      const barrel = new T3.Mesh(new T3.CylinderGeometry(rr - 0.004, rr - 0.004, w * 0.9, 48, 1, true).rotateZ(Math.PI / 2), new T3.MeshStandardMaterial({color: 0x1f2125, metalness: 0.8, roughness: 0.45, side: T3.DoubleSide})); g.add(barrel);
-      const face = new T3.Group(); face.position.x = out * (h - 0.03); g.add(face);
-      for (let k = 0; k < 5; k++) {                        // aro de 5 raios
-        const a = k * Math.PI * 2 / 5, sp = new T3.Mesh(rbox(0.012, rr * 0.82, 0.026, 0.005), rimMat);
-        sp.position.set(0, Math.sin(a) * rr * 0.45, Math.cos(a) * rr * 0.45); sp.rotation.x = -a; face.add(sp);
-      }
-      face.add(new T3.Mesh(new T3.CylinderGeometry(rr * 0.3, rr * 0.34, 0.05, 24).rotateZ(Math.PI / 2), alu));
-      const nut = new T3.Mesh(new T3.CylinderGeometry(0.014, 0.014, 0.03, 6).rotateZ(Math.PI / 2), chrome); nut.position.x = out * 0.03; face.add(nut);
+      g.add(new T3.Mesh(new T3.LatheGeometry(prof, 72), rubber).rotateZ(Math.PI / 2));
+      const out = Math.sign(x), rim = new T3.MeshStandardMaterial({color: 0x17181b, metalness: 0.6, roughness: 0.45});
+      g.add(new T3.Mesh(new T3.CylinderGeometry(rr - 0.004, rr - 0.004, w * 0.9, 48, 1, true).rotateZ(Math.PI / 2), new T3.MeshStandardMaterial({color: 0x17181b, metalness: 0.6, roughness: 0.5, side: T3.DoubleSide})));
+      const face = new T3.Mesh(new T3.CylinderGeometry(rr - 0.006, rr - 0.006, 0.01, 40).rotateZ(Math.PI / 2), rim); face.position.x = out * (h - 0.03); g.add(face);
+      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, ho = new T3.Mesh(new T3.CircleGeometry(0.011, 16), hole); ho.position.set(out * (h - 0.024), Math.sin(a) * rr * 0.55, Math.cos(a) * rr * 0.55); ho.rotation.y = out * Math.PI / 2; g.add(ho); }
+      const hub = new T3.Mesh(new T3.CylinderGeometry(rr * 0.3, rr * 0.34, 0.04, 24).rotateZ(Math.PI / 2), rim); hub.position.x = out * (h - 0.02); g.add(hub);
+      const nut = new T3.Mesh(new T3.CylinderGeometry(0.013, 0.013, 0.03, 6).rotateZ(Math.PI / 2), chrome); nut.position.x = out * h; g.add(nut);
       return g;
     };
-    const FR = 0.13, RR = 0.14, FZ = 0.62, RZ = -0.6, FX = 0.46, RX = 0.5;
+    const FR = 0.13, RR = 0.14, FZ = 0.56, RZ = -0.62, FX = 0.47, RX = 0.5;
     wheel(FR, 0.13, FX, FZ); wheel(FR, 0.13, -FX, FZ);
     wheel(RR, 0.2, RX, RZ); wheel(RR, 0.2, -RX, RZ);
 
-    // ---------- chassi, eixo, freio, transmissão ----------
-    add(new T3.CylinderGeometry(0.024, 0.024, 1.0, 20).rotateZ(Math.PI / 2), steel, 0, RR, RZ);
-    [-0.36, 0.36].forEach(x => add(rbox(0.05, 0.08, 0.08, 0.01), castAlu, x, RR, RZ));   // mancais
-    add(new T3.CylinderGeometry(0.095, 0.095, 0.01, 40).rotateZ(Math.PI / 2), steel, 0.16, RR, RZ);   // disco
-    add(rbox(0.04, 0.07, 0.06, 0.01), new T3.MeshStandardMaterial({color: 0xb0121a, roughness: 0.4, metalness: 0.3}), 0.16, RR + 0.075, RZ + 0.03);   // pinça
-    add(new T3.CylinderGeometry(0.08, 0.08, 0.008, 36).rotateZ(Math.PI / 2), goldMat, -0.3, RR, RZ);   // coroa
-    tube([[-0.3, RR + 0.08, RZ], [-0.3, 0.215, -0.34], [-0.3, 0.17, -0.32], [-0.3, RR - 0.08, RZ]], 0.006, matte);   // corrente
+    // ---------- chassi e assoalho ----------
     [-1, 1].forEach(s => {
-      tube([[s * 0.24, 0.075, 0.9], [s * 0.27, 0.075, 0.4], [s * 0.3, 0.075, -0.1], [s * 0.33, 0.085, -0.7]], 0.016);
-      tube([[s * 0.24, 0.075, FZ], [s * (FX - 0.07), FR, FZ]], 0.014);
-      const king = add(new T3.CylinderGeometry(0.014, 0.014, 0.1, 12), alu, s * (FX - 0.09), FR, FZ); king.rotation.z = s * 0.15;
-      tube([[0, 0.17, 0.58], [s * 0.2, 0.16, 0.56], [s * (FX - 0.1), FR + 0.03, FZ - 0.06]], 0.007);   // barras de direção
+      tube([[s * 0.25, 0.075, 0.92], [s * 0.27, 0.075, 0.4], [s * 0.29, 0.075, -0.1], [s * 0.32, 0.085, -0.8]], 0.015);
+      tube([[s * 0.25, 0.075, FZ], [s * (FX - 0.07), FR, FZ]], 0.014);
+      add(new T3.CylinderGeometry(0.014, 0.014, 0.1, 12), alu, s * (FX - 0.09), FR, FZ).rotation.z = s * 0.15;
+      tube([[0, 0.15, 0.62], [s * 0.2, 0.14, 0.6], [s * (FX - 0.1), FR + 0.03, FZ - 0.06]], 0.007);
     });
-    tube([[-0.33, 0.085, -0.7], [0, 0.09, -0.74], [0.33, 0.085, -0.7]], 0.016);
-    tube([[-0.24, 0.075, 0.9], [0, 0.075, 0.93], [0.24, 0.075, 0.9]], 0.016);
-    const floor = add(rbox(0.5, 0.012, 1.5, 0.006), matte, 0, 0.06, 0.08); floor.receiveShadow = true;
+    add(new T3.CylinderGeometry(0.024, 0.024, 1.0, 20).rotateZ(Math.PI / 2), steel, 0, RR, RZ);
+    add(rbox(0.54, 0.01, 0.85, 0.004), plateAlu, 0, 0.07, 0.36);
 
-    // ---------- para-choque moldado envolvente ----------
+    // ---------- para-choque: faixa lisa e fina em volta do kart, presa com parafusos ----------
     {
-      const X = 0.635, ZF = 0.98, ZB = -0.9;
-      const s = new T3.Shape(), rf = 0.3, rb = 0.2;
+      const X = 0.72, ZF = 1.07, ZB = -1.07, rf = 0.5, rb = 0.42;
+      const s = new T3.Shape();
       s.moveTo(-X + rf, ZF); s.lineTo(X - rf, ZF); s.quadraticCurveTo(X, ZF, X, ZF - rf);
       s.lineTo(X, ZB + rb); s.quadraticCurveTo(X, ZB, X - rb, ZB); s.lineTo(-X + rb, ZB);
       s.quadraticCurveTo(-X, ZB, -X, ZB + rb); s.lineTo(-X, ZF - rf); s.quadraticCurveTo(-X, ZF, -X + rf, ZF);
-      const path = s.getSpacedPoints(220).slice(0, -1).map(p => [p.x, p.y]);
-      // perfil: base, barriga, sulco no meio, topo arredondado
-      const prof = smooth([[0, 0.05], [0.04, 0.045], [0.075, 0.055], [0.09, 0.085], [0.088, 0.115], [0.074, 0.128], [0.074, 0.138], [0.09, 0.15], [0.094, 0.175], [0.082, 0.2], [0.05, 0.214], [0.01, 0.208], [-0.01, 0.16], [-0.01, 0.08]], 4, true);
-      const bm = add(sweep(path, prof), bumperMat); bm.receiveShadow = true;
-      for (let i = 0; i < path.length; i += 11) {          // parafusos no sulco
-        const [x, z] = path[i], [ax, az] = path[(i + path.length - 1) % path.length], [bx, bz] = path[(i + 1) % path.length];
-        let nx = bz - az, nz = -(bx - ax); const l = Math.hypot(nx, nz); nx /= l; nz /= l; if (nx * x + nz * z < 0) { nx = -nx; nz = -nz; }
-        const bolt = new T3.Mesh(new T3.CylinderGeometry(0.009, 0.009, 0.008, 12).rotateX(Math.PI / 2), chrome);
-        bolt.position.set(x + nx * 0.077, 0.133, z + nz * 0.077); bolt.lookAt(x + nx * 2, 0.133, z + nz * 2); kart.add(bolt);
+      const path = s.getSpacedPoints(260).slice(0, -1).map(p => [p.x, p.y]);
+      const prof = smooth([[0, 0.055], [0.014, 0.056], [0.022, 0.07], [0.024, 0.2], [0.03, 0.222], [0.018, 0.232], [0.004, 0.228], [-0.004, 0.2], [-0.004, 0.07]], 4, true);
+      add(sweep(path, prof), bumperMat);
+      // pares de parafusos e emendas
+      const at = (i, o, y) => { const [x, z] = path[i], [ax, az] = path[(i + path.length - 1) % path.length], [bx, bz] = path[(i + 1) % path.length];
+        let nx = bz - az, nz = -(bx - ax); const l = Math.hypot(nx, nz); nx /= l; nz /= l; if (nx * x + nz * z < 0) { nx = -nx; nz = -nz; } return [x + nx * o, y, z + nz * o, nx, nz]; };
+      for (let i = 4; i < path.length; i += 26) {
+        [0.11, 0.17].forEach(y => { const [x, yy, z, nx, nz] = at(i, 0.025, y); const b = new T3.Mesh(new T3.CylinderGeometry(0.008, 0.008, 0.006, 12).rotateX(Math.PI / 2), chrome); b.position.set(x, yy, z); b.lookAt(x + nx, yy, z + nz); kart.add(b); });
+        const [x, , z, nx, nz] = at(i + 3, 0.025, 0); const seam = new T3.Mesh(new T3.BoxGeometry(0.004, 0.15, 0.004), hole); seam.position.set(x, 0.14, z); seam.lookAt(x + nx, 0.14, z + nz); kart.add(seam);
       }
-      [[0.24, 0.92], [-0.24, 0.92], [0.33, -0.72], [-0.33, -0.72]].forEach(([x, z]) => tube([[x, 0.08, z], [x * 1.1, 0.1, z + Math.sign(z) * 0.08]], 0.012, alu));
-      [-1, 1].forEach(sg => tube([[sg * 0.3, 0.08, 0.1], [sg * 0.62, 0.1, 0.1]], 0.012, alu));
+      [[0.25, 0.96], [-0.25, 0.96], [0.32, -0.9], [-0.32, -0.9]].forEach(([x, z]) => tube([[x, 0.08, z], [x * 1.15, 0.12, z + Math.sign(z) * 0.07]], 0.012, alu));
     }
 
-    // ---------- carenagens laterais ----------
-    const PODZ = [-0.17, 0.46], PODY = [0.075, 0.285];
+    // ---------- bico largo na frente das rodas dianteiras ----------
+    {
+      // dois ombros arredondados sobre as rodas da frente e um centro mais baixo, como na foto de frente
+      const top = m => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox.max.y; };
+      const sh = side(smooth([[0.66, 0.075], [0.66, 0.2], [0.74, 0.25], [0.86, 0.245], [0.95, 0.19], [0.97, 0.1], [0.95, 0.075]]).concat([[0.66, 0.075]]), 0.38, 0.07);
+      let shTop = 0;
+      [-1, 1].forEach(sg => { const m = add(sh, body, sg * 0.42, 0, 0); shTop = top(m); });
+      const ctr = add(side(smooth([[0.7, 0.075], [0.7, 0.14], [0.8, 0.165], [0.92, 0.15], [0.97, 0.1], [0.95, 0.075]]).concat([[0.7, 0.075]]), 0.56, 0.05), body);
+      const ctrTop = top(ctr);
+      for (let k = -2; k <= 2; k++) { const ho = new T3.Mesh(new T3.CircleGeometry(0.022, 20), hole); ho.position.set(k * 0.13, 0.13, 1.025); kart.add(ho); }   // furos do bico
+      const ck = checker(0.4, 0.14); ck.position.set(0, ctrTop + 0.002, 0.82); ck.rotation.x = -Math.PI / 2 + 0.06; kart.add(ck);
+      [-1, 1].forEach(sg => { const d = brandDecal(0.24, 0.08); d.position.set(sg * 0.42, shTop + 0.002, 0.8); d.rotation.set(-Math.PI / 2, 0, sg * -0.5); kart.add(d); });
+    }
+
+    // ---------- torre frontal com a placa do número ----------
+    {
+      const curve = new T3.CatmullRomCurve3([V3(0, 0.15, 0.84), V3(0, 0.36, 0.8), V3(0, 0.52, 0.7), V3(0, 0.64, 0.62)]);
+      const sh = rrect(new T3.Shape(), -0.014, -0.055, 0.014, 0.055, 0.012);
+      const stem = add(new T3.ExtrudeGeometry(sh, {steps: 60, extrudePath: curve, bevelEnabled: false}), body);
+      const stripe = new T3.CatmullRomCurve3(curve.points.map(p => V3(p.x, p.y + 0.006, p.z + 0.02)));
+      add(new T3.TubeGeometry(stripe, 40, 0.006, 8), new T3.MeshPhysicalMaterial({color: 0xd7141c, roughness: 0.35, clearcoat: 1}));
+      const head = new T3.Group(); head.position.set(0, 0.66, 0.6); head.rotation.x = -0.32; kart.add(head);
+      const hs = new T3.Shape(); hs.moveTo(-0.13, 0.1); hs.lineTo(0.13, 0.1); hs.quadraticCurveTo(0.14, -0.02, 0.05, -0.1); hs.lineTo(-0.05, -0.1); hs.quadraticCurveTo(-0.14, -0.02, -0.13, 0.1);
+      const hg = new T3.ExtrudeGeometry(hs, {depth: 0.03, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 5, curveSegments: 16}); hg.translate(0, 0, -0.03);
+      head.add(new T3.Mesh(hg, body));
+      const pl = plate(0.17, 0.11); pl.position.set(0, 0.025, 0.017); head.add(pl);
+    }
+
+    // ---------- volante e coluna ----------
+    {
+      const sw = new T3.Group(); sw.position.set(0, 0.58, 0.36); sw.rotation.x = -1.0; kart.add(sw);
+      sw.add(new T3.Mesh(new T3.TorusGeometry(0.15, 0.02, 16, 64), new T3.MeshStandardMaterial({color: 0x111214, roughness: 0.65, bumpMap: grain, bumpScale: 0.002})));
+      sw.add(new T3.Mesh(new T3.CylinderGeometry(0.04, 0.04, 0.045, 24).rotateX(Math.PI / 2), matte));
+      [0, 2.2, -2.2].forEach(a => { const sp = new T3.Mesh(rbox(0.13, 0.03, 0.012, 0.004), matte); sp.position.set(Math.cos(a - Math.PI / 2) * 0.078, Math.sin(a - Math.PI / 2) * 0.078, 0); sp.rotation.z = a - Math.PI / 2; sw.add(sp); });
+      tube([[0, 0.58, 0.36], [0, 0.4, 0.5], [0, 0.12, 0.68]], 0.016, new T3.MeshStandardMaterial({color: 0xdcdcd8, roughness: 0.35, metalness: 0.2}));
+    }
+
+    // ---------- tanque de combustível translúcido ----------
+    {
+      const t = add(rbox(0.17, 0.2, 0.13, 0.04), tankMat, 0, 0.18, 0.26);
+      add(rbox(0.15, 0.1, 0.11, 0.03), fuelMat, 0, 0.13, 0.26);
+      add(new T3.CylinderGeometry(0.025, 0.025, 0.03, 20), new T3.MeshStandardMaterial({color: 0xc21a1a, roughness: 0.5}), 0.03, 0.295, 0.26);
+      t.renderOrder = 2;
+    }
+
+    // ---------- carroceria traseira fechada (cobre motor e rodas de trás) ----------
+    const PZ = [-1.0, 0.25], PY = [0.04, 0.66];
+    const podProf = smooth([[0.18, 0.1], [0.19, 0.27], [0.12, 0.36], [-0.12, 0.39], [-0.42, 0.42], [-0.66, 0.5], [-0.86, 0.55], [-0.93, 0.5], [-0.94, 0.3], [-0.92, 0.1]]).concat([[0.18, 0.1]]);
     [-1, 1].forEach(sg => {
-      const g = side(smooth([[-0.16, 0.08], [-0.17, 0.2], [-0.06, 0.27], [0.25, 0.275], [0.4, 0.22], [0.45, 0.14], [0.43, 0.08]]).concat([[-0.16, 0.08]]), 0.2, 0.035);
-      const pod = new T3.Mesh(g, [livery(PODZ[0], PODZ[1], PODY[0], PODY[1], podArt, sg > 0), red]);
-      pod.position.x = sg * 0.42; kart.add(pod);
-      const inner = new T3.Mesh(side(smooth([[-0.15, 0.085], [-0.16, 0.2], [-0.06, 0.262], [0.25, 0.266], [0.39, 0.215], [0.44, 0.14], [0.42, 0.085]]).concat([[-0.15, 0.085]]), 0.008, 0.003), red);
-      inner.position.x = sg * (0.42 - 0.1 - 0.002); kart.add(inner);
+      const pod = new T3.Mesh(side(podProf, 0.34, 0.06), [livery(PZ[0], PZ[1], PY[0], PY[1], podArt, sg > 0, body), body]);
+      pod.position.x = sg * 0.47; kart.add(pod);
+      const cover = new T3.Mesh(side(podProf, 0.01, 0.004), body); cover.position.x = sg * (0.47 - 0.17 - 0.002); cover.scale.y = 1.06; kart.add(cover);
+      for (let k = 0; k < 3; k++) {                        // entradas de ar inclinadas
+        const v = new T3.Mesh(rbox(0.02, 0.15, 0.035, 0.009), hole);
+        v.position.set(sg * 0.643, 0.25, -0.2 - k * 0.1); v.rotation.x = 0.55; kart.add(v);
+      }
     });
-
-    // para-lamas traseiros
-    [-1, 1].forEach(sg => {
-      const g = new T3.CylinderGeometry(RR + 0.05, RR + 0.05, 0.24, 48, 1, false, Math.PI * 0.42, Math.PI * 0.86).rotateZ(Math.PI / 2);
-      add(g, red, sg * RX, RR, RZ);
-      const cap = new T3.Mesh(new T3.CircleGeometry(0.035, 24), black); cap.position.set(sg * (RX + 0.122), RR, RZ); cap.rotation.y = sg * Math.PI / 2; kart.add(cap);
-    });
-
-    // ---------- bico dianteiro ----------
-    {
-      const NZ = [0.72, 1.01], NY = [0.075, 0.235];
-      const g = side(smooth([[0.74, 0.08], [0.74, 0.22], [0.86, 0.212], [0.96, 0.17], [1.0, 0.12], [1.0, 0.08]]).concat([[0.74, 0.08]]), 0.6, 0.04);
-      kart.add(new T3.Mesh(g, [livery(NZ[0], NZ[1], NY[0], NY[1], noseArt), red]));
-      add(side([[0.76, 0.07], [0.76, 0.12], [1.03, 0.11], [1.03, 0.07]], 0.4, 0.02), black, 0, 0, 0);
-      const [c, x] = canvas(512, 128);
-      x.fillStyle = "#f2f2f0"; x.beginPath(); x.moveTo(20, 10); x.lineTo(492, 10); x.lineTo(470, 118); x.lineTo(42, 118); x.fill();
-      x.fillStyle = "#0f1012"; x.font = font(800, 76); x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("R11", 256, 68);
-      const plate = new T3.Mesh(new T3.PlaneGeometry(0.36, 0.09), new T3.MeshPhysicalMaterial({map: tex(c, true), transparent: true, roughness: 0.3, clearcoat: 1, polygonOffset: true, polygonOffsetFactor: -4}));
-      plate.position.set(0, 0.214, 0.88); plate.rotation.x = -Math.PI / 2 + 0.36; kart.add(plate);
-    }
-
-    // painel frontal com número
-    {
-      const s = new T3.Shape();
-      s.moveTo(-0.2, 0); s.lineTo(0.2, 0); s.bezierCurveTo(0.21, 0.18, 0.18, 0.34, 0.1, 0.4); s.lineTo(-0.1, 0.4); s.bezierCurveTo(-0.18, 0.34, -0.21, 0.18, -0.2, 0);
-      const g = new T3.ExtrudeGeometry(s, {depth: 0.02, bevelEnabled: true, bevelSize: 0.018, bevelThickness: 0.018, bevelSegments: 6, curveSegments: 20});
-      const p = new T3.Mesh(g, red); p.position.set(0, 0.2, 0.64); p.rotation.x = -0.55; kart.add(p);
-      const [c, x] = canvas(512, 400);
-      x.fillStyle = "#f2f2f0"; x.beginPath(); x.ellipse(256, 200, 236, 176, 0, 0, Math.PI * 2); x.fill();
-      x.fillStyle = "#0f1012"; x.font = font(800, 330); x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("2", 256, 222);
-      const num = new T3.Mesh(new T3.PlaneGeometry(0.2, 0.156), new T3.MeshPhysicalMaterial({map: tex(c, true), transparent: true, roughness: 0.3, clearcoat: 1, polygonOffset: true, polygonOffsetFactor: -4}));
-      num.position.set(0, 0.22, 0.039); p.add(num);
-      const vent = new T3.Mesh(rbox(0.15, 0.1, 0.03, 0.012), black); vent.position.set(0, 0.06, 0.045); p.add(vent);
-      for (let k = 0; k < 4; k++) { const sl = new T3.Mesh(new T3.BoxGeometry(0.12, 0.006, 0.004), matte); sl.position.set(0, 0.03 + k * 0.02, 0.062); p.add(sl); }
-    }
-
-    // ---------- volante, coluna, pedais ----------
-    {
-      const sw = new T3.Group(); sw.position.set(0, 0.6, 0.3); sw.rotation.x = -0.95; kart.add(sw);
-      sw.add(new T3.Mesh(new T3.TorusGeometry(0.15, 0.02, 16, 64), new T3.MeshStandardMaterial({color: 0x111214, roughness: 0.7, bumpMap: grain, bumpScale: 0.002})));
-      sw.add(new T3.Mesh(new T3.CylinderGeometry(0.04, 0.04, 0.045, 24).rotateX(Math.PI / 2), alu));
-      [0, 2.3, -2.3].forEach(a => { const sp = new T3.Mesh(rbox(0.13, 0.03, 0.01, 0.004), alu); sp.position.set(Math.cos(a - Math.PI / 2) * 0.078, Math.sin(a - Math.PI / 2) * 0.078, 0); sp.rotation.z = a - Math.PI / 2; sw.add(sp); });
-      tube([[0, 0.6, 0.3], [0, 0.42, 0.47], [0, 0.17, 0.62]], 0.014);
-      [-0.09, 0.09].forEach(x => { const pd = add(rbox(0.07, 0.12, 0.012, 0.006), alu, x, 0.15, 0.78); pd.rotation.x = -0.6; });
+    add(side(smooth([[-0.44, 0.1], [-0.44, 0.42], [-0.52, 0.54], [-0.7, 0.58], [-0.88, 0.57], [-0.94, 0.5], [-0.94, 0.1]]).concat([[-0.44, 0.1]]), 0.74, 0.05), body);
+    { // aerofólio na borda de cima
+      const sp = add(rbox(1.22, 0.025, 0.1, 0.01), body, 0, 0.615, -0.94); sp.rotation.x = 0.1;
+      const back = -0.999;
+      const pl = plate(0.14, 0.095); pl.position.set(0, 0.49, back - 0.003); pl.rotation.y = Math.PI; kart.add(pl);
+      [-1, 1].forEach(s => { const d = brandDecal(0.3, 0.085); d.position.set(s * 0.24, 0.49, back - 0.003); d.rotation.y = Math.PI; kart.add(d); });
+      [[0.5, 0.48, 0.05], [0.4, 0.37, 0.045], [-0.5, 0.48, 0.05], [-0.4, 0.37, 0.045], [0.22, 0.27, 0.032], [0, 0.27, 0.032], [-0.22, 0.27, 0.032]].forEach(([x, y, r]) => {
+        const z = Math.abs(x) > 0.3 ? -1.005 : back - 0.004;
+        const ho = new T3.Mesh(new T3.CircleGeometry(r, 28), hole); ho.position.set(x, y, z); ho.rotation.y = Math.PI; kart.add(ho);
+        const ring = new T3.Mesh(new T3.TorusGeometry(r, 0.008, 8, 28), body); ring.position.set(x, y, z); kart.add(ring);
+      });
     }
 
     // ---------- banco concha ----------
     {
-      const seat = new T3.Group(); seat.position.set(0.03, 0.08, -0.16); kart.add(seat);
+      const seat = new T3.Group(); seat.position.set(0, 0.08, -0.18); kart.add(seat);
       const sm = new T3.MeshPhysicalMaterial({color: 0x0f1012, roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.25, side: T3.DoubleSide, bumpMap: grain, bumpScale: 0.0006});
-      const prof = smooth([[0.13, 0.0], [0.18, 0.02], [0.2, 0.09], [0.21, 0.24], [0.23, 0.42]], 4).map(([a, b]) => V2(a, b));
+      const prof = smooth([[0.13, 0.0], [0.18, 0.02], [0.2, 0.09], [0.21, 0.24], [0.23, 0.46]], 4).map(([a, b]) => V2(a, b));
       prof.unshift(V2(0.001, 0));
       const g1 = new T3.LatheGeometry(prof, 56, Math.PI * 0.42, Math.PI * 1.16);
-      const shell = new T3.Group(); shell.rotation.x = -0.42; seat.add(shell);
+      const shell = new T3.Group(); shell.rotation.x = -0.4; seat.add(shell);
       shell.add(new T3.Mesh(g1, sm));
       const o = new T3.Mesh(g1, sm); o.scale.set(1.07, 1, 1.07); o.position.y = -0.01; shell.add(o);
       const lip = new T3.Mesh(new T3.TorusGeometry(0.236, 0.013, 10, 56, Math.PI * 1.16).rotateX(Math.PI / 2), sm);
-      lip.position.y = 0.415; lip.rotation.y = Math.PI * 0.42 - Math.PI / 2; shell.add(lip);
-      [-1, 1].forEach(s => tube([[0.03 + s * 0.2, 0.36, -0.34], [s * 0.34, 0.12, -0.5]], 0.01));   // escoras do banco
-    }
-
-    // ---------- motor (à direita do piloto) ----------
-    {
-      const e = new T3.Group(); e.position.set(-0.3, 0.09, -0.32); kart.add(e);
-      const part = (geo, mat, x, y, z) => { const m = new T3.Mesh(geo, mat); m.position.set(x, y, z); e.add(m); return m; };
-      part(rbox(0.19, 0.2, 0.22, 0.025), castAlu, 0, 0.1, 0);
-      for (let k = 0; k < 7; k++) part(rbox(0.17 - k * 0.006, 0.007, 0.17 - k * 0.006, 0.003), castAlu, 0, 0.212 + k * 0.016, 0.02);
-      part(rbox(0.11, 0.04, 0.11, 0.012), castAlu, 0, 0.33, 0.02);
-      part(new T3.CylinderGeometry(0.012, 0.012, 0.04, 12), chrome, 0.03, 0.37, 0.02);
-      part(new T3.CylinderGeometry(0.016, 0.012, 0.05, 12), black, 0.03, 0.41, 0.02);         // cachimbo da vela
-      part(new T3.CylinderGeometry(0.085, 0.085, 0.05, 36).rotateZ(Math.PI / 2), black, -0.12, 0.12, 0);   // partida retrátil
-      part(new T3.TorusGeometry(0.02, 0.008, 8, 20), black, -0.15, 0.12, 0).rotation.y = Math.PI / 2;
-      part(rbox(0.16, 0.14, 0.27, 0.035), black, 0.02, 0.45, -0.06);                         // caixa de ar
-      part(rbox(0.13, 0.11, 0.15, 0.035), red, 0.03, 0.3, 0.2);                               // tanque
-      part(new T3.CylinderGeometry(0.018, 0.018, 0.03, 16), black, 0.03, 0.37, 0.2);
-      tube([[-0.26, 0.21, -0.32], [-0.26, 0.17, -0.5], [-0.3, 0.28, -0.7]], 0.022);          // escapamento
-      const mf = add(new T3.CylinderGeometry(0.05, 0.05, 0.22, 28), steel, -0.31, 0.3, -0.78); mf.rotation.x = Math.PI / 2 + 0.45;
-      add(new T3.CylinderGeometry(0.028, 0.028, 0.02, 20), matte, -0.31, 0.35, -0.88).rotation.x = Math.PI / 2 + 0.45;
+      lip.position.y = 0.455; lip.rotation.y = Math.PI * 0.42 - Math.PI / 2; shell.add(lip);
     }
 
     // todas as peças projetam e recebem sombra
